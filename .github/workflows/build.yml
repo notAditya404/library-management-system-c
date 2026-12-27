@@ -12,11 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile with warnings enabled
         run: gcc -std=c11 -Wall -Wextra -Werror -pedantic -Iinclude src/main.c src/linked_list.c src/bst.c src/file_operations.c -o library
-      - name: Smoke test menu and exit
-        run: |
-          printf '10\n' | ./library
-          test -f books.txt
-          rm -f books.txt
+      - name: Run end-to-end integration test
+        run: bash tests/integration_test.sh
 
   windows-build:
     runs-on: windows-latest
