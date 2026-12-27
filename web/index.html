@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Management System</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#eef4f4;color:#1a1f24}
+  header{background:#10343c;color:#fff;padding:20px 16px;text-align:center}
+  header h1{margin:0;font-size:1.5rem} header p{margin:6px 0 0;opacity:.85;font-size:.9rem}
+  main{max-width:960px;margin:0 auto;padding:16px}
+  .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  section{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 4px #0002}
+  h2{margin:0 0 10px;font-size:1.05rem;color:#0f6e74}
+  input{width:100%;padding:9px;margin-bottom:8px;border:1px solid #bbcccc;border-radius:6px;font-size:1rem}
+  button{padding:9px 14px;border:0;border-radius:6px;background:#0f6e74;color:#fff;font-size:.95rem;cursor:pointer;margin:0 6px 6px 0}
+  button.alt{background:#5b6770} button.danger{background:#a8423a}
+  button:disabled{opacity:.5;cursor:wait}
+  #message{margin:14px 0;padding:12px;border-radius:8px;background:#fff}
+  #message.ok{background:#dff2e3} #message.error{background:#fbe3e1}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #dde7e7}
+  footer{text-align:center;font-size:.8rem;color:#5b6770;padding:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Library Management System</h1>
+  <p>C (Singly Linked List + Binary Search Tree) running in the browser with WebAssembly</p>
+</header>
+<main>
+  <div class="cards">
+    <section>
+      <h2>Add book</h2>
+      <form id="addForm">
+        <input id="addId" inputmode="numeric" placeholder="Book ID" aria-label="Book ID">
+        <input id="title" maxlength="99" placeholder="Title" aria-label="Title">
+        <input id="author" maxlength="79" placeholder="Author" aria-label="Author">
+        <button>Add book</button>
+      </form>
+    </section>
+    <section>
+      <h2>Issue book</h2>
+      <form id="issueForm">
+        <input id="issueId" inputmode="numeric" placeholder="Book ID" aria-label="Book ID to issue">
+        <input id="student" maxlength="79" placeholder="Student name" aria-label="Student name">
+        <input id="roll" inputmode="numeric" placeholder="Roll number" aria-label="Roll number">
+        <button>Issue book</button>
+      </form>
+    </section>
+    <section>
+      <h2>Search / Return / Delete</h2>
+      <form id="findForm">
+        <input id="findId" inputmode="numeric" placeholder="Book ID" aria-label="Book ID to search, return or delete">
+        <button>Search</button>
+        <button type="button" class="alt" id="returnButton">Return</button>
+        <button type="button" class="danger" id="deleteButton">Delete</button>
+      </form>
+    </section>
+  </div>
+
+  <div id="message" role="status">Loading...</div>
+
+  <section>
+    <h2 id="listName">All books</h2>
+    <button type="button" data-mode="0">All books</button>
+    <button type="button" data-mode="1">Sorted by ID</button>
+    <button type="button" data-mode="2">Issued books</button>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Book ID</th><th>Title</th><th>Author</th><th>Status</th><th>Student</th><th>Roll No.</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<footer>Records are saved in this browser only. Aditya, Roll No. 3, MCA, Panjab University.</footer>
+
+<script src="library.js"></script>
+<script>
+const KEY = 'library-books';
+const NAMES = ['All books', 'Books sorted by ID (BST inorder)', 'Issued books'];
+const ERRORS = {
+  1: 'Invalid input. Fill all fields; numbers must be positive.',
+  2: 'A book with this ID already exists.',
+  3: 'Book not found.',
+  4: 'This book is already issued.',
+  5: 'This book is not currently issued.',
+  6: 'Cannot delete an issued book. Return it first.',
+  7: 'Memory allocation failed.'
+};
+let lib, mode = 0;
+const $ = id => document.getElementById(id);
+const buttons = () => document.querySelectorAll('button');
+buttons().forEach(b => b.disabled = true);
+
+function say(text, type) { $('message').textContent = text; $('message').className = type || ''; }
+
+/* Returns a positive whole number that fits in a C int, otherwise 0 */
+function number(id) {
+  const text = $(id).value.trim();
+  const value = Number(text);
+  return /^\d+$/.test(text) && value > 0 && value <= 2147483647 ? value : 0;
+}
+
+function show(books) {
+  $('rows').replaceChildren(...books.map(b => {
+    const row = document.createElement('tr');
+    [b.id, b.title, b.author, b.issued ? 'Issued' : 'Available', b.student, b.issued ? b.roll : '']
+      .forEach(v => { const cell = document.createElement('td'); cell.textContent = v; row.append(cell); });
+    return row;
+  }));
+}
+
+function refresh() {
+  $('listName').textContent = NAMES[mode];
+  show(JSON.parse(lib.ccall('lib_list', 'string', ['number'], [mode])));
+}
+
+/* Keep a copy of books.txt (written by the C code) in browser storage */
+function persist() {
+  if (!lib.ccall('lib_save', 'number', [], [])) return false;
+  try { localStorage.setItem(KEY, lib.FS.readFile('books.txt', { encoding: 'utf8' })); return true; }
+  catch (e) { return false; }
+}
+
+function finish(code, success) {
+  if (code !== 0) return say(ERRORS[code] || 'Something went wrong.', 'error');
+  if (persist()) say(success, 'ok');
+  else say(success + ' But it could not be saved in this browser.', 'error');
+  refresh();
+}
+
+$('addForm').onsubmit = e => {
+  e.preventDefault();
+  const code = lib.ccall('lib_add', 'number', ['number', 'string', 'string'],
+    [number('addId'), $('title').value.trim(), $('author').value.trim()]);
+  finish(code, 'Book added successfully.');
+  if (code === 0) e.target.reset();
+};
+$('issueForm').onsubmit = e => {
+  e.preventDefault();
+  const id = number('issueId');
+  const code = id ? lib.ccall('lib_issue', 'number', ['number', 'string', 'number'],
+    [id, $('student').value.trim(), number('roll')]) : 1;
+  finish(code, 'Book issued successfully.');
+  if (code === 0) e.target.reset();
+};
+$('findForm').onsubmit = e => {
+  e.preventDefault();
+  const id = number('findId');
+  if (!id) return say(ERRORS[1], 'error');
+  const found = JSON.parse(lib.ccall('lib_search', 'string', ['number'], [id]));
+  if (!found.length) return say(ERRORS[3], 'error');
+  $('listName').textContent = 'Search result (BST search)';
+  show(found);
+  say('Book found.', 'ok');
+};
+function byId(fn, success) {
+  const id = number('findId');
+  finish(id ? lib.ccall(fn, 'number', ['number'], [id]) : 1, success);
+}
+$('returnButton').onclick = () => byId('lib_return', 'Book returned successfully.');
+$('deleteButton').onclick = () => byId('lib_delete', 'Book deleted successfully.');
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = Number(b.dataset.mode); refresh(); });
+
+(async () => {
+  try {
+    lib = await createLibrary();
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved) lib.FS.writeFile('books.txt', saved);
+    lib.ccall('lib_init', 'number', [], []);
+    refresh();
+    buttons().forEach(b => b.disabled = false);
+    say('Ready.');
+  } catch (e) {
+    say('The program could not be loaded. Refresh the page.', 'error');
+  }
+})();
+</script>
+</body>
+</html>
