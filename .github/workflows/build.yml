@@ -6,24 +6,32 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  linux-build:
+    runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Build with GCC
-        shell: bash
+      - uses: actions/checkout@v4
+      - name: Compile with warnings enabled
+        run: gcc -std=c11 -Wall -Wextra -Werror -pedantic -Iinclude src/main.c src/linked_list.c src/bst.c src/file_operations.c -o library
+      - name: Smoke test menu and exit
         run: |
-          gcc -std=c11 -Wall -Wextra -pedantic -Iinclude src/main.c src/linked_list.c src/bst.c src/file_operations.c -o library
-      - name: Prepare Windows executable
-        if: runner.os == 'Windows'
-        shell: bash
-        run: mv library.exe library-management-system.exe
+          printf '10\n' | ./library
+          test -f books.txt
+          rm -f books.txt
+
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up MinGW GCC
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc
+      - name: Compile Windows executable
+        shell: msys2 {0}
+        run: gcc -std=c11 -Wall -Wextra -Werror -pedantic -Iinclude src/main.c src/linked_list.c src/bst.c src/file_operations.c -o library-management-system.exe
       - name: Upload Windows executable
-        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: library-management-system-windows
