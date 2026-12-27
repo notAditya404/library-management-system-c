@@ -1,0 +1,30 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build with GCC
+        shell: bash
+        run: |
+          gcc -std=c11 -Wall -Wextra -pedantic -Iinclude src/main.c src/linked_list.c src/bst.c src/file_operations.c -o library
+      - name: Prepare Windows executable
+        if: runner.os == 'Windows'
+        shell: bash
+        run: mv library.exe library-management-system.exe
+      - name: Upload Windows executable
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: library-management-system-windows
+          path: library-management-system.exe
