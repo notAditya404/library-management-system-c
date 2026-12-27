@@ -1,0 +1,44 @@
+name: Web version
+
+on:
+  push:
+    branches: [main, web-ui]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Compile C to WebAssembly
+        run: bash web/build.sh
+      - name: Test the web module
+        run: node web/test_web.js
+      - name: Test the page in Chrome
+        run: |
+          npm install --no-save playwright@1.47.2
+          python3 -m http.server 8000 --directory site &
+          sleep 2
+          CHANNEL=chrome node web/test_page.js http://localhost:8000
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

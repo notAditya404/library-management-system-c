@@ -72,6 +72,12 @@ On Windows, a prebuilt executable is published as the `library-management-system
 
 The GitHub Actions workflow compiles with warnings treated as errors, runs an end-to-end integration test on Linux, and compiles a Windows executable using MinGW.
 
+## Web Version
+
+`web/` contains a browser front end. `web/web_api.c` connects it to the same linked list, BST and file handling source files, compiled to WebAssembly with Emscripten. There is no server: the program runs in the visitor's browser and records are stored in that browser only.
+
+The `Web version` workflow builds and tests it, and publishes it with GitHub Pages from `main` (set **Settings → Pages → Source** to **GitHub Actions** once).
+
 ## Academic Deliverables
 
 The source code and build workflow are maintained in this repository. The four-page report and presentation will be added after the final application test and screenshot capture.
