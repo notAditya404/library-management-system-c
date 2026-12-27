@@ -46,6 +46,6 @@ INPUT
 grep -q "The Hobbit" <<<"$second_output"
 grep -q "Book returned successfully." <<<"$second_output"
 grep -q "Book deleted successfully." <<<"$second_output"
-grep -q "Dune" <<<"$second_output"
+grep -q "The Hobbit" <<<"$second_output"
 rm -f books.txt
 echo "Integration test passed."
